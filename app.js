@@ -18,7 +18,7 @@
       return Object.assign(defaults(), JSON.parse(raw || '{}'));
     } catch (e) {
       console.error('Не удалось прочитать данные', e);
-      setTimeout(() => toast('Файл данных повреждён. Восстановите автокопию: «Данные и копии».'), 500);
+      setTimeout(() => toast('Файл данных повреждён. Восстановите автокопию: «Настройки».'), 500);
       return defaults();
     }
   }
@@ -57,7 +57,7 @@
     const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2200);
   }
-  // ---------- звуки (можно выключить в «Данные и копии») ----------
+  // ---------- звуки (можно выключить в «Настройки») ----------
   const SOUND_FILES = { greet: 'assets/greet.mp3', add: 'assets/add.mp3', order: 'assets/order.mp3' };
   const _audio = {};
   const soundOn = k => !S.sounds || S.sounds[k] !== false;

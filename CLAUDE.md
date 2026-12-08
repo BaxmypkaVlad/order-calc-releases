@@ -42,7 +42,7 @@
 - `errors.js` — журнал ошибок (window.onerror, unhandledrejection, console.error) → `window.ErrorLog`.
 - Вкладка «Замечания» (`S.feedback: [{id, kind:'note'|'idea'|'bug', text, createdAt, sentAt}]`, `S.telegram` — ник
   получателя): «Отправить в Telegram» копирует текст и открывает `t.me/<ник>` или `t.me/share/url`.
-- Приветствие при запуске (только в приложении): фото `assets/greet.jpg` + звук `assets/greet.mp3`. Звуки: `add.mp3` на «+», `order.mp3` при Save order; `S.sounds = {greet, add, order}` (выключаются в «Данные и копии»).
+- Приветствие при запуске (только в приложении): фото `assets/greet.jpg` + звук `assets/greet.mp3`. Звуки: `add.mp3` на «+», `order.mp3` при Save order; `S.sounds = {greet, add, order}` (выключаются в «Настройки»).
 - Выпуск: поднять `version` в `package.json` и запушить в main (или тег `vX.Y.Z`) → `.github/workflows/release.yml` (windows-latest,
   electron-builder NSIS, `--publish always`). `test/fixtures/` в .gitignore — реальные прайсы в открытый репозиторий не кладём.
 - Проверка окна: `npm start`; в облаке — Playwright `_electron` под `xvfb-run`.
