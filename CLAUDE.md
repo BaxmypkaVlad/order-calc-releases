@@ -156,20 +156,21 @@ A06 4G 4/64GB (A065): black, NON EU – 101 €
 - После сохранения черновик очищается, появляется кнопка «Нет в наличии / замены».
 - Файл: `zakaz_YYYY-MM-DD_HH-MM.txt`.
 
-Формат текста (`orderText`):
+Формат текста (`orderText`) — по просьбе пользователя повторяет формат прайса поставщика (модель без бренда, цвета строчными с количеством, одна строка на модель+цену):
 ```
 ORDER 08.12.2026 11:20  (revised 08.12.2026 11:25)
 Price list: Поставщик 08.12.2026
 Rate: 1 € = 24,35 Kč
 Comment: …
 
-========== EU ==========
-Samsung A17 5G 4/128GB (A176)
-   Grey — 2 pcs × 160 € = 320 €   [replacement for Black]
-   Total EU: 2 pcs, 320 € (7 792 Kč)
+SAMSUNG                                          ← как в прайсе поставщика: бренд / «БРЕНД NON EU»
+A17 5G 4/128GB (A176): grey – 2 pcs (instead of black), blue – 1 pcs, EU – 160 €
+Total EU: 3 pcs, 480 €
 
-========== NON EU ==========
-…
+SAMSUNG NON EU
+A06 4G 4/64GB (A065): black – 3 pcs, NON EU – 102 €
+Total NON EU: 3 pcs, 306 €
+
 ------------------------------
 TOTAL: 8 pcs
 AMOUNT: 1 215 €  ≈  29 585 Kč
