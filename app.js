@@ -956,6 +956,7 @@
   });
 
   // ---------- замечания и предложения ----------
+  const DEFAULT_TELEGRAM = 'baxmypkavlad'; // кому по умолчанию уходят замечания
   const FEEDBACK_KINDS = { bug: 'Ошибка', idea: 'Предложение', note: 'Замечание' };
   function feedbackText(items) {
     const L = ['Калькулятор заказа — замечания', `Версия: ${D ? D.version : 'веб'} · ${fmtDateTime(new Date().toISOString())}`, ''];
@@ -999,7 +1000,7 @@
     if (!open.length) return;
     const text = feedbackText(open);
     await copy(text);
-    const user = String(S.telegram || '').trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
+    const user = String(S.telegram || DEFAULT_TELEGRAM).trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
     // Есть ник получателя — открываем чат с ним (текст уже в буфере, остаётся Ctrl+V). Нет — окно «Поделиться» Telegram.
     openExternal(user ? `https://t.me/${encodeURIComponent(user)}` : `https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`);
     openModal('Отправка в Telegram', `<p>Текст замечаний <b>скопирован</b>. Откроется Telegram${user ? ` с чатом <b>@${esc(user)}</b> — вставьте текст (Ctrl+V) и отправьте` : ' — выберите, кому отправить'}.</p>
