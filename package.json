@@ -1,7 +1,7 @@
 {
   "name": "order-calc",
   "productName": "Калькулятор заказа",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Калькулятор заказа телефонов у оптового поставщика",
   "homepage": "https://github.com/BaxmypkaVlad/order-calc-releases",
   "author": "BaxmypkaVlad",
@@ -63,7 +63,7 @@
         "provider": "github",
         "owner": "BaxmypkaVlad",
         "repo": "order-calc-releases",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ]
   }
