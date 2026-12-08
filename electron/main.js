@@ -139,7 +139,8 @@ ipcMain.on('update:check', () => {
 });
 ipcMain.on('update:install', () => {
   if (!updater) return;
-  setImmediate(() => updater.quitAndInstall(false, true));
+  // isSilent=true: без окна установщика с полосой; isForceRunAfter=true: программа сразу запускается снова
+  setImmediate(() => updater.quitAndInstall(true, true));
 });
 
 // ---------- окно ----------
