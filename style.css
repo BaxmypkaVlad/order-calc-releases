@@ -200,3 +200,10 @@ label.primary-like { background: var(--accent); color: #fff; border-color: var(-
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
 .row label.chk { flex-direction: row; font-size: 13px; }
+
+/* приветствие при запуске */
+.greet { position: fixed; inset: 0; z-index: 100; background: rgba(15,23,42,.45); display: flex; align-items: center; justify-content: center; animation: greetIn .25s ease-out; }
+.greet-box { background: #fff; border-radius: 16px; padding: 32px 40px 28px; text-align: center; width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.greet-heart { font-size: 48px; color: #e11d48; line-height: 1; }
+.greet-text { font-size: 26px; font-weight: 600; margin: 14px 0 22px; }
+@keyframes greetIn { from { opacity: 0; } to { opacity: 1; } }

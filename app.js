@@ -1119,4 +1119,19 @@
   resetImport();
   switchTab(S.priceLists.length ? 'order' : 'lists');
   firstRunHint();
+
+  // ---------- приветствие при каждом запуске программы ----------
+  function showGreeting() {
+    if (!D) return;
+    const el = document.createElement('div');
+    el.className = 'greet';
+    el.innerHTML = '<div class="greet-box" role="dialog" aria-label="Приветствие"><div class="greet-heart">❤</div><div class="greet-text">Привет Любимый Дима!</div><button class="primary big" data-greet-close>Привет!</button></div>';
+    const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); };
+    const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); close(); } };
+    el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-greet-close]')) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(el);
+    $('[data-greet-close]', el).focus();
+  }
+  try { showGreeting(); } catch (e) { console.error('Приветствие', e); }
 })();
