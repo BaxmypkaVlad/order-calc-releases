@@ -1,8 +1,11 @@
 # Сборка установщика для Windows и публикация в GitHub Releases.
-# Запускается, когда в репозиторий отправлен тег вида v1.2.3 (или вручную во вкладке Actions).
+# Запускается, когда в main меняется версия в package.json (или тег v1.2.3, или вручную во вкладке Actions).
+# Если релиз с такой версией уже опубликован, electron-builder его не трогает.
 name: Release Windows app
 on:
   push:
+    branches: [main]
+    paths: ['package.json']
     tags: ['v*']
   workflow_dispatch:
 permissions:

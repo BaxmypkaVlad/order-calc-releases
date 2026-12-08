@@ -3,6 +3,7 @@ name: Check build
 on:
   push:
     branches: [main]
+    paths-ignore: ['package.json']
   pull_request:
 jobs:
   build:

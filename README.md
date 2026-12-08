@@ -30,9 +30,8 @@ Windows может показать «Система Windows защитила в
 
 ## Выпуск новой версии (для разработчика)
 
-1. Поменять `version` в `package.json` (например `1.0.1`), закоммитить.
-2. `git tag v1.0.1 && git push origin main --tags`.
-3. GitHub Actions (`.github/workflows/release.yml`) соберёт установщик на Windows и опубликует релиз.
+1. Поменять `version` в `package.json` (например `1.0.1`), закоммитить и отправить в `main`.
+2. GitHub Actions (`.github/workflows/release.yml`) соберёт установщик на Windows и опубликует релиз.
    Установленные программы увидят обновление в течение 4 часов или по кнопке «Проверить обновления».
 
 Локально: `npm install`, `npm start` — запуск окна; `npm run dist` — собрать установщик (на Windows).
