@@ -9,7 +9,7 @@
   // В Windows-приложении (Electron) данные лежат в файле через window.desktop, в браузере — в localStorage.
   const D = window.desktop || null;
   if (D) document.body.classList.add('desktop');
-  const defaults = () => ({ priceLists: [], orders: [], rate: 25, rateDate: null, supplier: '', draft: {}, feedback: [], telegram: '' });
+  const defaults = () => ({ priceLists: [], orders: [], rate: 25, rateDate: null, supplier: '', draft: {}, feedback: [], telegram: '', sounds: { greet: true, add: true, order: true } });
   let S = load();
   let lastSavedAt = null;
   function load() {
@@ -56,6 +56,19 @@
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2200);
+  }
+  // ---------- звуки (можно выключить в «Данные и копии») ----------
+  const SOUND_FILES = { greet: 'assets/greet.mp3', add: 'assets/add.mp3', order: 'assets/order.mp3' };
+  const _audio = {};
+  const soundOn = k => !S.sounds || S.sounds[k] !== false;
+  function playSound(k) {
+    if (!soundOn(k) || !SOUND_FILES[k]) return null;
+    try {
+      const a = _audio[k] || (_audio[k] = new Audio(SOUND_FILES[k]));
+      a.currentTime = 0;
+      const pr = a.play(); if (pr && pr.catch) pr.catch(() => { /* нет звука — не страшно */ });
+      return a;
+    } catch (e) { return null; }
   }
   function download(name, text, type) {
     const blob = new Blob([text], { type: type || 'text/plain;charset=utf-8' });
@@ -258,6 +271,7 @@
     const row = b.closest('.variant');
     const input = $('[data-qty]', row);
     const q = Math.max(0, (Number(input.value) || 0) + Number(b.dataset.step));
+    if (Number(b.dataset.step) > 0) playSound('add');
     input.value = q || '';
     setQty(row.dataset.vk, q);
     row.classList.toggle('selected', q > 0);
@@ -374,6 +388,7 @@
     $('#saveOrderBtn').onclick = () => {
       refresh();
       S.orders.push(order);
+      playSound('order');
       S.draft = {};
       save();
       $('#saveOrderBtn').disabled = true;
@@ -918,6 +933,8 @@
     $('#storageInfo').textContent = `Сейчас сохранено: прайсов ${S.priceLists.length}, заказов ${S.orders.length}, объём ≈ ${kb} КБ` + (D ? '.' : ' (лимит браузера ~5 000 КБ).');
     if (D) $('#dataPath').textContent = 'Папка: ' + D.dataDir();
     $('#tgUser').value = S.telegram || '';
+    S.sounds = Object.assign({ greet: true, add: true, order: true }, S.sounds);
+    $$('[data-sound]').forEach(c => { c.checked = S.sounds[c.dataset.sound] !== false; });
   }
   if (D) {
     $('#openDataDir').addEventListener('click', () => D.openDataDir());
@@ -1038,6 +1055,10 @@
     const open = S.feedback.filter(f => !f.sentAt);
     copy(feedbackText(open.length ? open : S.feedback));
   });
+  $$('[data-sound]').forEach(c => c.addEventListener('change', () => {
+    S.sounds = Object.assign({ greet: true, add: true, order: true }, S.sounds, { [c.dataset.sound]: c.checked });
+    save(); if (c.checked) playSound(c.dataset.sound);
+  }));
   $('#tgUser').addEventListener('change', e => { S.telegram = e.target.value.trim(); save(); toast('Сохранено'); });
 
   // ---------- журнал ошибок ----------
@@ -1126,9 +1147,8 @@
     const el = document.createElement('div');
     el.className = 'greet';
     el.innerHTML = '<div class="greet-box" role="dialog" aria-label="Приветствие"><img class="greet-photo" src="assets/greet.jpg" alt="" onerror="this.remove()"><div class="greet-text">Привет Любимый Дима!</div><button class="primary big" data-greet-close>Привет!</button></div>';
-    const audio = new Audio('assets/greet.mp3');
-    audio.play().catch(err => console.warn('Звук приветствия не проиграл', err));
-    const close = () => { try { audio.pause(); } catch (e) { /* ignore */ } el.remove(); document.removeEventListener('keydown', onKey, true); };
+    const audio = playSound('greet');
+    const close = () => { try { if (audio) audio.pause(); } catch (e) { /* ignore */ } el.remove(); document.removeEventListener('keydown', onKey, true); };
     const onKey = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); close(); } };
     el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-greet-close]')) close(); });
     document.addEventListener('keydown', onKey, true);
