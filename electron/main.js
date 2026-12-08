@@ -155,7 +155,7 @@ function createWindow() {
     width: b.width, height: b.height, x: b.x, y: b.y, minWidth: 980, minHeight: 600,
     title: APP_TITLE, backgroundColor: '#f3f3f3', show: false, autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.setMenu(null);
   if (b.maximized) win.maximize();
