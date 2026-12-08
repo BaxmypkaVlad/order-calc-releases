@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор заказа</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9h8M8 13h8M8 17h5"/></svg> Калькулятор заказа</div>
+  <nav class="tabs">
+    <button data-tab="order" class="active" title="Ctrl+1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-2 9H8L6 3H3"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Заказ</button>
+    <button data-tab="lists" title="Ctrl+2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Прайсы</button>
+    <button data-tab="history" title="Ctrl+3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>История цен</button>
+    <button data-tab="orders" title="Ctrl+4"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/></svg>Мои заказы<span id="ordersCount" class="count"></span></button>
+    <button data-tab="feedback" title="Ctrl+5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Замечания<span id="feedbackCount" class="count"></span></button>
+    <span class="spacer"></span>
+    <button data-tab="settings" title="Ctrl+6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>Данные и копии</button>
+  </nav>
+  <label class="rate"><span class="muted small">Курс <span id="rateDate"></span></span>
+    <span class="rate-in">1 € = <input id="rate" type="number" step="0.01" min="0" inputmode="decimal"> Kč</span></label>
+</aside>
+
+<main>
+  <!-- ЗАКАЗ -->
+  <section id="tab-order" class="tab active">
+    <h1 class="page-title">Заказ</h1>
+    <div class="toolbar">
+      <label>Прайс: <select id="orderList"></select></label>
+      <input id="orderSearch" type="search" placeholder="Поиск модели или цвета   (Ctrl+F)">
+      <label class="chk"><input type="checkbox" id="onlySelected"> только выбранные</label>
+      <label class="chk"><input type="checkbox" id="onlyChanged"> только с изменением цены</label>
+    </div>
+    <div id="orderBody"></div>
+  </section>
+
+  <!-- ПРАЙСЫ -->
+  <section id="tab-lists" class="tab">
+    <h1 class="page-title">Прайсы</h1>
+    <div class="card">
+      <h2 id="importTitle">Загрузить новый прайс</h2>
+      <div class="row">
+        <label>Дата прайса <input type="date" id="plDate"></label>
+        <label>Поставщик <input type="text" id="plSupplier" placeholder="Название поставщика"></label>
+        <label class="file">или файл .txt / .csv <input type="file" id="plFile" accept=".txt,.csv,.tsv,text/plain"></label>
+      </div>
+      <textarea id="plText" rows="10" placeholder="Вставьте сюда текст прайса как есть, например:&#10;SAMSUNG&#10;A17 5G 4/128GB (A176): black, blue, grey, EU – 164 €&#10;SAMSUNG NON EU&#10;A06 4G 4/64GB (A065): black, NON EU, € 102"></textarea>
+      <div class="row">
+        <button id="parseBtn" class="primary">Распознать</button>
+        <button id="cancelEditBtn" class="ghost hidden">Отменить редактирование</button>
+        <span id="parseInfo" class="muted"></span>
+      </div>
+      <div id="preview"></div>
+    </div>
+    <div class="card">
+      <h2>Сохранённые прайсы</h2>
+      <div id="listsTable"></div>
+    </div>
+  </section>
+
+  <!-- ИСТОРИЯ ЦЕН -->
+  <section id="tab-history" class="tab">
+    <h1 class="page-title">История цен</h1>
+    <div class="toolbar">
+      <input id="histSearch" type="search" placeholder="Поиск модели…">
+      <select id="histDist"><option value="">EU и NON EU</option><option>EU</option><option>NON EU</option></select>
+      <label class="chk"><input type="checkbox" id="histChanged" checked> только где цена менялась</label>
+    </div>
+    <div id="histBody"></div>
+  </section>
+
+  <!-- МОИ ЗАКАЗЫ -->
+  <section id="tab-orders" class="tab">
+    <h1 class="page-title">Мои заказы</h1>
+    <div id="ordersBody"></div>
+  </section>
+
+  <!-- ЗАМЕЧАНИЯ -->
+  <section id="tab-feedback" class="tab">
+    <h1 class="page-title">Замечания и предложения</h1>
+    <div class="card">
+      <p class="muted" style="margin-top:0">Что-то неудобно, работает не так или хочется добавить? Запишите здесь — замечания сохраняются
+        в программе. Когда наберётся несколько, нажмите «Отправить в Telegram».</p>
+      <div class="row">
+        <select id="fbKind" aria-label="Тип"><option value="note">Замечание</option><option value="idea">Предложение</option><option value="bug">Ошибка</option></select>
+      </div>
+      <textarea id="fbText" rows="4" placeholder="Например: хочу, чтобы в корзине можно было менять количество" style="font-family:inherit;font-size:14px"></textarea>
+      <div class="row">
+        <button id="fbAdd" class="primary">Сохранить замечание</button><span class="muted small">Ctrl+Enter</span>
+        <span class="spacer"></span>
+        <label class="chk"><input type="checkbox" id="fbWithErrors" checked> приложить журнал ошибок</label>
+        <button id="fbCopy">Копировать всё</button>
+        <button id="fbSend" class="primary">Отправить в Telegram</button>
+      </div>
+    </div>
+    <div id="fbList"></div>
+  </section>
+
+  <!-- НАСТРОЙКИ -->
+  <section id="tab-settings" class="tab">
+    <h1 class="page-title">Данные и копии</h1>
+    <div class="card">
+      <h2>Резервная копия</h2>
+      <p class="muted">Все данные (прайсы, история цен, заказы, курс) хранятся в этом браузере на этом компьютере.
+        Время от времени скачивайте резервную копию, чтобы ничего не потерять при очистке браузера или переезде на другой компьютер.</p>
+      <div class="row">
+        <button id="exportBtn" class="primary">Скачать резервную копию (.json)</button>
+        <label class="file btnlike">Восстановить из копии <input type="file" id="importFile" accept=".json,application/json"></label>
+      </div>
+      <p id="storageInfo" class="muted small"></p>
+    </div>
+    <div class="card desktop-only">
+      <h2>Где лежат данные</h2>
+      <p class="muted">Все данные хранятся в файле на этом компьютере. При каждом запуске программа сама делает копию
+        (хранятся последние 30), так что даже после сбоя можно вернуться к вчерашнему состоянию.</p>
+      <div class="row">
+        <button id="openDataDir">Открыть папку с данными</button>
+        <button id="restoreAuto">Восстановить из автокопии…</button>
+      </div>
+      <p id="dataPath" class="muted small"></p>
+    </div>
+    <div class="card">
+      <h2>Telegram для замечаний</h2>
+      <p class="muted">Кому отправлять замечания: ник в Telegram (например, @username). Если пусто — Telegram предложит выбрать чат.</p>
+      <div class="row"><input id="tgUser" type="text" placeholder="@username" style="width:240px"></div>
+    </div>
+    <div class="card">
+      <h2>О программе</h2>
+      <p><b>Версия <span id="aboutVersion">веб</span></b> <span id="aboutUpdate" class="muted"></span></p>
+      <div class="row">
+        <button id="checkUpdatesBtn" class="desktop-only">Проверить обновления</button>
+        <button id="openErrorsBtn">Журнал ошибок</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside id="totals" class="cart">
+  <div class="cart-head"><b>Корзина</b><button id="clearDraft" class="link">Очистить</button></div>
+  <div id="cartList" class="cart-list"></div>
+  <div class="cart-foot">
+    <div class="cart-meta"><span id="tDist"></span><span><b id="tQty">0</b> шт · <span id="tPositions">0</span> поз.</span></div>
+    <div class="cart-sum"><span>Итого</span><b id="tEur">0 €</b></div>
+    <div class="cart-czk">≈ <span id="tCzk">0 Kč</span></div>
+    <div id="tMissing" class="cart-warn hidden"></div>
+    <button id="checkoutBtn" class="primary big">Оформить заказ</button>
+  </div>
+</aside>
+</div>
+<footer class="statusbar">
+  <span id="sbVersion">Версия: веб</span>
+  <span id="sbUpdate"></span>
+  <button id="sbCheck" class="link desktop-only">Проверить обновления</button>
+  <button id="sbErrors" class="link">Журнал ошибок <span id="sbErrCount"></span></button>
+  <span class="spacer"></span>
+  <span id="sbSaved"></span>
+</footer>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h2 id="modalTitle">Заказ</h2>
+      <button class="ghost" data-close>✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="errors.js"></script>
+<script src="parser.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

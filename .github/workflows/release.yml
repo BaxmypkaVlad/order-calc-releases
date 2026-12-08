@@ -1,0 +1,26 @@
+# Сборка установщика для Windows и публикация в GitHub Releases.
+# Запускается, когда в репозиторий отправлен тег вида v1.2.3 (или вручную во вкладке Actions).
+name: Release Windows app
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Parser tests (если есть фикстуры)
+        shell: bash
+        run: if [ -d test/fixtures ]; then npm test; else echo "fixtures are private, skipped"; fi
+      - name: Build and publish
+        run: npx electron-builder --win --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,18 @@
+# Быстрая проверка, что приложение собирается (без публикации).
+name: Check build
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node -e "new Function(require('fs').readFileSync('app.js','utf8'))"
+      - run: npx electron-builder --win --x64 --publish never

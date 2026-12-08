@@ -1,0 +1,40 @@
+{
+  "name": "order-calc",
+  "productName": "Калькулятор заказа",
+  "version": "1.0.0",
+  "description": "Калькулятор заказа телефонов у оптового поставщика",
+  "author": "BaxmypkaVlad",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/parser.test.js",
+    "dist": "electron-builder --win --x64",
+    "release": "electron-builder --win --x64 --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.baxmypkavlad.ordercalc",
+    "productName": "Калькулятор заказа",
+    "artifactName": "OrderCalc-Setup-${version}.${ext}",
+    "files": ["index.html", "style.css", "app.js", "parser.js", "errors.js", "electron/**", "build/icon.png", "package.json"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Калькулятор заказа",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [{ "provider": "github", "owner": "BaxmypkaVlad", "repo": "order-calc-releases", "releaseType": "release" }]
+  }
+}
