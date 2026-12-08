@@ -207,3 +207,4 @@ input[type=number] { -moz-appearance: textfield; }
 .greet-heart { font-size: 48px; color: #e11d48; line-height: 1; }
 .greet-text { font-size: 26px; font-weight: 600; margin: 14px 0 22px; }
 @keyframes greetIn { from { opacity: 0; } to { opacity: 1; } }
+.greet-photo { width: 240px; height: 240px; object-fit: cover; border-radius: 12px; display: block; margin: 0 auto; }
