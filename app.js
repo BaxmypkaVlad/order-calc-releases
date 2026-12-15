@@ -329,21 +329,21 @@
   // ---------- оформление ----------
   function orderText(order) {
     const L = [];
-    L.push(`ORDER ${fmtDateTime(order.createdAt)}` + (order.revisedAt ? `  (revised ${fmtDateTime(order.revisedAt)})` : ''));
-    if (order.supplier || order.priceListDate) L.push(`Price list: ${order.supplier || ''}${order.priceListDate ? ' ' + fmtDate(order.priceListDate) : ''}`.trim());
-    L.push(`Rate: 1 € = ${String(order.rate).replace('.', ',')} Kč`);
+    // Без шапки (дата, прайс, курс) — по просьбе поставщика. Комментарий — только если есть.
     if (order.note) L.push(`Comment: ${order.note}`);
     // Список в том же виде, в каком поставщик присылает прайс:
-    // SAMSUNG / SAMSUNG NON EU, затем «Модель: цвет – N pcs, цвет – N pcs, EU – цена €»
+    // SAMSUNG / SAMSUNG NON EU, затем «Модель: цвет – N pcs, EU – цена €», каждый цвет отдельной строкой
     const shortModel = (model, group) => {
       const g = String(group || '').trim();
       return g && model.toLowerCase().startsWith(g.toLowerCase() + ' ') ? model.slice(g.length + 1) : model;
     };
     const priceTxt = p => `${fmtEur(p).replace(/\s€$/, '')} €`;
+    const distTotals = [];
     for (const dist of DISTS) {
       const lines = order.lines.filter(l => l.dist === dist);
       if (!lines.length) continue;
       const t = totalsOf(lines, order.rate);
+      distTotals.push(`Total ${dist}: ${t.qty} pcs, ${fmtEur(t.eur)}`);
       // группы (бренды) в порядке появления, внутри — модель + цена одной строкой, как у поставщика
       const groups = new Map();
       for (const l of lines) {
@@ -354,20 +354,22 @@
         if (!m.has(k)) m.set(k, { model: l.model, price: l.price, items: [] });
         m.get(k).items.push(l);
       }
-      L.push('');
+      if (L.length) L.push('');
       for (const [g, rows] of groups) {
         L.push(String(g).toUpperCase() + (dist === 'NON EU' ? ' NON EU' : ''));
         for (const r of rows.values()) {
-          const colors = r.items.map(l => `${(l.color || 'no color').toLowerCase()} – ${l.qty} pcs` +
-            (l.replaces ? ` (instead of ${l.replaces.model === l.model ? '' : shortModel(l.replaces.model, g) + ' '}${(l.replaces.color || 'no color').toLowerCase()})` : '')).join(', ');
-          L.push(`${shortModel(r.model, g)}: ${colors}, ${dist} – ${priceTxt(r.price)}`);
+          for (const l of r.items) {
+            const color = `${(l.color || 'no color').toLowerCase()} – ${l.qty} pcs` +
+              (l.replaces ? ` (instead of ${l.replaces.model === l.model ? '' : shortModel(l.replaces.model, g) + ' '}${(l.replaces.color || 'no color').toLowerCase()})` : '');
+            L.push(`${shortModel(r.model, g)}: ${color}, ${dist} – ${priceTxt(r.price)}`);
+          }
         }
       }
-      L.push(`Total ${dist}: ${t.qty} pcs, ${fmtEur(t.eur)}`);
     }
+    // итоги — один раз, после разделителя
     L.push('', '------------------------------');
-    L.push(`TOTAL: ${order.totalQty} pcs`);
-    L.push(`AMOUNT: ${fmtEur(order.totalEur)}  ≈  ${fmtCzk(order.totalCzk)}`);
+    L.push(...distTotals);
+    if (distTotals.length > 1) L.push(`TOTAL: ${order.totalQty} pcs, ${fmtEur(order.totalEur)}`);
     if (order.changes && order.changes.length) {
       const nm = l => `${l.model} ${l.color || ''}`.trim();
       L.push('', 'CHANGES vs. original order:');
