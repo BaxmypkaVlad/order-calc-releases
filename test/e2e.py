@@ -34,6 +34,22 @@ with sync_playwright() as p:
     row('A06 4G 4/64GB (A065)', 'Gold').locator('[data-qty]').fill('5')
     print('totals:', pg.inner_text('#totals').replace('\n',' | '))
     pg.screenshot(path=str(shots/'2_order.png'), full_page=False)
+    # количество прямо в корзине: +, −, ввод числа, 0 убирает позицию; таблица заказа синхронизируется
+    def cart(color):
+        return pg.locator('#cartList .cart-item', has=pg.locator('.cart-color', has_text=color)).first
+    cart('Black').locator('[data-cart-step="1"]').click()
+    assert row('A17 5G 4/128GB (A176)', 'Black').locator('[data-qty]').input_value() == '3'
+    cart('Black').locator('[data-cart-step="-1"]').click()
+    cart('Blue').locator('[data-cart-qty]').fill('7')
+    assert row('A17 5G 4/128GB (A176)', 'Blue').locator('[data-qty]').input_value() == '7'
+    assert pg.evaluate("document.activeElement.matches('[data-cart-qty]')"), 'фокус потерян при вводе в корзине'
+    print('cart edit totals:', pg.inner_text('#tQty'), pg.inner_text('#tEur'))
+    pg.screenshot(path=str(shots/'2b_cart_edit.png'), full_page=False)
+    bq = cart('Blue').locator('[data-cart-qty]'); bq.fill('3'); bq.press('Tab')
+    gold = cart('Gold'); gold.locator('[data-cart-qty]').fill('0'); gold.locator('[data-cart-qty]').press('Tab')
+    assert pg.locator('#cartList .cart-item', has=pg.locator('.cart-color', has_text='Gold')).count() == 0
+    row('A06 4G 4/64GB (A065)', 'Gold').locator('[data-qty]').fill('5')
+    assert pg.inner_text('#tQty') == '10', pg.inner_text('#tQty')
     pg.click('#checkoutBtn'); print(pg.inner_text('#modal').split(chr(10))[:3])
     pg.fill('#orderNote', 'тест')
     txt = pg.input_value('#orderTextArea')
