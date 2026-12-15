@@ -327,56 +327,60 @@
   });
 
   // ---------- оформление ----------
+  // деньги в тексте для поставщика: € 1.232,00
+  function moneyTxt(n) {
+    const [i, d] = (Math.round(n * 100) / 100).toFixed(2).split('.');
+    return '€ ' + i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + d;
+  }
   function orderText(order) {
     const L = [];
-    L.push(`ORDER ${fmtDateTime(order.createdAt)}` + (order.revisedAt ? `  (revised ${fmtDateTime(order.revisedAt)})` : ''));
-    if (order.supplier || order.priceListDate) L.push(`Price list: ${order.supplier || ''}${order.priceListDate ? ' ' + fmtDate(order.priceListDate) : ''}`.trim());
-    L.push(`Rate: 1 € = ${String(order.rate).replace('.', ',')} Kč`);
+    // Без шапки (дата, прайс, курс) — по просьбе поставщика. Комментарий — только если есть.
     if (order.note) L.push(`Comment: ${order.note}`);
-    // Список в том же виде, в каком поставщик присылает прайс:
-    // SAMSUNG / SAMSUNG NON EU, затем «Модель: цвет – N pcs, цвет – N pcs, EU – цена €»
+    // Формат, который попросил поставщик (15.12.2026): бренд с двоеточием, каждый цвет отдельной строкой,
+    // «Модель: цвет, EU, € 154,00 × 8 = € 1.232,00»
     const shortModel = (model, group) => {
       const g = String(group || '').trim();
       return g && model.toLowerCase().startsWith(g.toLowerCase() + ' ') ? model.slice(g.length + 1) : model;
     };
-    const priceTxt = p => `${fmtEur(p).replace(/\s€$/, '')} €`;
+    const distTotals = [];
     for (const dist of DISTS) {
       const lines = order.lines.filter(l => l.dist === dist);
       if (!lines.length) continue;
       const t = totalsOf(lines, order.rate);
-      // группы (бренды) в порядке появления, внутри — модель + цена одной строкой, как у поставщика
+      distTotals.push(`Total ${dist}: ${t.qty} pcs, ${moneyTxt(t.eur)}`);
+      // группы (бренды) в порядке появления, внутри — модели в порядке появления, цвета подряд
       const groups = new Map();
       for (const l of lines) {
         const g = l.group || 'Other';
         if (!groups.has(g)) groups.set(g, new Map());
         const k = l.model + '|' + l.price;
         const m = groups.get(g);
-        if (!m.has(k)) m.set(k, { model: l.model, price: l.price, items: [] });
-        m.get(k).items.push(l);
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(l);
       }
-      L.push('');
+      if (L.length) L.push('');
       for (const [g, rows] of groups) {
-        L.push(String(g).toUpperCase() + (dist === 'NON EU' ? ' NON EU' : ''));
-        for (const r of rows.values()) {
-          const colors = r.items.map(l => `${(l.color || 'no color').toLowerCase()} – ${l.qty} pcs` +
-            (l.replaces ? ` (instead of ${l.replaces.model === l.model ? '' : shortModel(l.replaces.model, g) + ' '}${(l.replaces.color || 'no color').toLowerCase()})` : '')).join(', ');
-          L.push(`${shortModel(r.model, g)}: ${colors}, ${dist} – ${priceTxt(r.price)}`);
+        L.push(String(g).toUpperCase() + (dist === 'NON EU' ? ' NON EU' : '') + ':');
+        for (const items of rows.values()) for (const l of items) {
+          const color = l.color ? l.color.toLowerCase() + ', ' : '';
+          const instead = l.replaces ? `  (instead of ${l.replaces.model === l.model ? '' : shortModel(l.replaces.model, g) + ' '}${(l.replaces.color || 'no color').toLowerCase()})` : '';
+          L.push(`${shortModel(l.model, g)}: ${color}${dist}, ${moneyTxt(l.price)} × ${l.qty} = ${moneyTxt(l.price * l.qty)}${instead}`);
         }
       }
-      L.push(`Total ${dist}: ${t.qty} pcs, ${fmtEur(t.eur)}`);
     }
+    // итоги — один раз, после разделителя
     L.push('', '------------------------------');
-    L.push(`TOTAL: ${order.totalQty} pcs`);
-    L.push(`AMOUNT: ${fmtEur(order.totalEur)}  ≈  ${fmtCzk(order.totalCzk)}`);
+    L.push(...distTotals);
+    if (distTotals.length > 1) L.push(`TOTAL: ${order.totalQty} pcs, ${moneyTxt(order.totalEur)}`);
     if (order.changes && order.changes.length) {
       const nm = l => `${l.model} ${l.color || ''}`.trim();
       L.push('', 'CHANGES vs. original order:');
       for (const c of order.changes) {
-        if (c.type === 'replaced') L.push(` - ${nm(c.from)} ×${c.from.qty} — not available → replaced with ${c.to.model === c.from.model ? (c.to.color || 'no color') : nm(c.to)} ×${c.to.qty} (${fmtEur(c.to.price)})`);
+        if (c.type === 'replaced') L.push(` - ${nm(c.from)} ×${c.from.qty} — not available → replaced with ${c.to.model === c.from.model ? (c.to.color || 'no color') : nm(c.to)} ×${c.to.qty} (${moneyTxt(c.to.price)})`);
         else if (c.type === 'out') L.push(` - ${nm(c.from)} ×${c.from.qty} — not available, removed`);
         else if (c.type === 'qty') L.push(` - ${nm(c.from)} — quantity ${c.from.qty} → ${c.toQty}`);
       }
-      if (order.originalTotalEur != null) L.push(`Original amount: ${fmtEur(order.originalTotalEur)} → now ${fmtEur(order.totalEur)}`);
+      if (order.originalTotalEur != null) L.push(`Original amount: ${moneyTxt(order.originalTotalEur)} → now ${moneyTxt(order.totalEur)}`);
     }
     return L.join('\n');
   }
