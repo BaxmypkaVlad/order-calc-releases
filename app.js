@@ -161,7 +161,7 @@
     const eur = round2(lines.reduce((s, l) => s + l.qty * l.price, 0));
     return { qty, eur, czk: Math.round(eur * r), positions: lines.length };
   }
-  function updateTotals() {
+  function updateTotals(skipCart) {
     const lines = draftLines(currentList());
     const t = totalsOf(lines, rate());
     $('#tQty').textContent = t.qty;
@@ -176,24 +176,57 @@
     const missing = Object.keys(S.draft).length - lines.length;
     $('#tMissing').textContent = missing > 0 ? `${missing} поз. из черновика нет в выбранном прайсе — они не попадут в заказ` : '';
     $('#tMissing').classList.toggle('hidden', !(missing > 0));
-    renderCart(lines);
+    if (!skipCart) renderCart(lines);
   }
   function renderCart(lines) {
     const sorted = lines.slice().sort((a, b) => DISTS.indexOf(a.dist) - DISTS.indexOf(b.dist));
     $('#cartList').innerHTML = sorted.length ? sorted.map(l => {
       const css = colorCss(l.color);
-      return `<div class="cart-item" data-vk="${esc(l.vk)}">
-        <div class="top"><span>${esc(l.model)}</span><span>${fmtEur(l.qty * l.price)}</span></div>
-        <div class="sub"><span class="badge ${distClass(l.dist)}">${l.dist}</span>${css ? `<span class="dot" style="background:${css}"></span>` : ''}${esc(l.color || '—')} × ${l.qty} по ${fmtEur(l.price)}
+      return `<div class="cart-item" data-vk="${esc(l.vk)}" data-price="${l.price}">
+        <div class="top"><span>${esc(l.model)}</span><span data-cart-sum>${fmtEur(l.qty * l.price)}</span></div>
+        <div class="sub"><span class="badge ${distClass(l.dist)}">${l.dist}</span>${css ? `<span class="dot" style="background:${css}"></span>` : ''}<span class="cart-color">${esc(l.color || '—')}</span><span class="cart-each">по ${fmtEur(l.price)}</span></div>
+        <div class="cart-qty"><div class="stepper"><button data-cart-step="-1" title="Меньше">−</button><input type="number" min="0" value="${l.qty}" data-cart-qty aria-label="Количество"><button data-cart-step="1" title="Больше">+</button></div>
           <button class="x" data-cart-del title="Убрать из заказа" aria-label="Убрать из заказа">✕</button></div></div>`;
     }).join('') : '<div class="cart-empty">Корзина пуста.<br>Нажмите «+» у нужного цвета.</div>';
   }
-  $('#cartList').addEventListener('click', e => {
-    if (!e.target.closest('[data-cart-del]')) return;
-    const vk = e.target.closest('.cart-item').dataset.vk;
-    setQty(vk, 0);
+  // синхронизировать строку в таблице заказа с количеством из корзины
+  function syncOrderRow(vk) {
+    const q = qtyOf(vk);
     const row = $$('#orderBody .variant').find(r => r.dataset.vk === vk);
-    if (row) { $('[data-qty]', row).value = ''; row.classList.remove('selected'); }
+    if (row) { $('[data-qty]', row).value = q || ''; row.classList.toggle('selected', q > 0); }
+  }
+  $('#cartList').addEventListener('click', e => {
+    const item = e.target.closest('.cart-item');
+    if (!item) return;
+    const vk = item.dataset.vk;
+    const step = e.target.closest('[data-cart-step]');
+    if (step) {
+      const d = Number(step.dataset.cartStep);
+      if (d > 0) playSound('add');
+      setQty(vk, qtyOf(vk) + d);
+    } else if (e.target.closest('[data-cart-del]')) {
+      setQty(vk, 0);
+    } else return;
+    syncOrderRow(vk);
+    updateTotals();
+  });
+  // ввод числа: корзину не перерисовываем, чтобы не терять фокус
+  $('#cartList').addEventListener('input', e => {
+    if (!e.target.matches('[data-cart-qty]')) return;
+    if (e.target.value === '') return; // поле очищено — ждём ввода или ухода с поля
+    const item = e.target.closest('.cart-item');
+    const vk = item.dataset.vk;
+    setQty(vk, e.target.value);
+    $('[data-cart-sum]', item).textContent = fmtEur(round2(qtyOf(vk) * Number(item.dataset.price)));
+    syncOrderRow(vk);
+    updateTotals(true);
+  });
+  // ушли с поля (или Enter): 0 / пусто — позиция убирается, корзина перерисовывается
+  $('#cartList').addEventListener('change', e => {
+    if (!e.target.matches('[data-cart-qty]')) return;
+    const vk = e.target.closest('.cart-item').dataset.vk;
+    setQty(vk, e.target.value);
+    syncOrderRow(vk);
     updateTotals();
   });
 
