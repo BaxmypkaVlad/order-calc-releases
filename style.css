@@ -214,3 +214,7 @@ input[type=number] { -moz-appearance: textfield; }
 .greet-photo { width: 240px; height: 240px; object-fit: cover; border-radius: 12px; display: block; margin: 0 auto; }
 .sound-list { display: flex; flex-direction: column; gap: 8px; }
 .sound-list .chk { color: var(--text); }
+.adj-dist.added { background: var(--down, #16a34a); }
+.adj-row.added { background: var(--down-soft); }
+.adj-addbar { margin: 12px 0 4px; }
+.picker.add-picker { margin-left: 0; }

@@ -363,7 +363,7 @@
         L.push(String(g).toUpperCase() + (dist === 'NON EU' ? ' NON EU' : '') + ':');
         for (const items of rows.values()) for (const l of items) {
           const color = l.color ? l.color.toLowerCase() + ', ' : '';
-          const instead = l.replaces ? `  (instead of ${l.replaces.model === l.model ? '' : shortModel(l.replaces.model, g) + ' '}${(l.replaces.color || 'no color').toLowerCase()})` : '';
+          const instead = l.replaces ? `  (instead of ${l.replaces.model === l.model ? '' : shortModel(l.replaces.model, g) + ' '}${(l.replaces.color || 'no color').toLowerCase()})` : l.added ? '  (added)' : '';
           L.push(`${shortModel(l.model, g)}: ${color}${dist}, ${moneyTxt(l.price)} × ${l.qty} = ${moneyTxt(l.price * l.qty)}${instead}`);
         }
       }
@@ -378,6 +378,7 @@
       for (const c of order.changes) {
         if (c.type === 'replaced') L.push(` - ${nm(c.from)} ×${c.from.qty} — not available → replaced with ${c.to.model === c.from.model ? (c.to.color || 'no color') : nm(c.to)} ×${c.to.qty} (${moneyTxt(c.to.price)})`);
         else if (c.type === 'out') L.push(` - ${nm(c.from)} ×${c.from.qty} — not available, removed`);
+        else if (c.type === 'added') L.push(` - ${nm(c.to)} ×${c.to.qty} — added (${moneyTxt(c.to.price)})`);
         else if (c.type === 'qty') L.push(` - ${nm(c.from)} — quantity ${c.from.qty} → ${c.toQty}`);
       }
       if (order.originalTotalEur != null) L.push(`Original amount: ${moneyTxt(order.originalTotalEur)} → now ${moneyTxt(order.totalEur)}`);
@@ -671,6 +672,7 @@
           <button class="small" data-view="${o.id}">Открыть</button>
           <button class="small" data-dl="${o.id}">.txt</button>
           <button class="small primary" data-adjust="${o.id}" title="Поставщик ответил, что чего-то нет — отметить и заменить">Нет в наличии / замены</button>
+          <button class="small" data-addph="${o.id}" title="Дозаказать телефон к уже отправленному заказу">+ Добавить телефон</button>
           <button class="small" data-repeat="${o.id}" title="Загрузить количества в калькулятор по текущим ценам">Повторить</button>
           <button class="small ghost danger" data-delo="${o.id}">Удалить</button>
         </div></div>`;
@@ -678,9 +680,10 @@
   }
   $('#ordersBody').addEventListener('click', e => {
     const t = e.target;
-    const o = S.orders.find(x => x.id === (t.dataset.view || t.dataset.dl || t.dataset.repeat || t.dataset.delo || t.dataset.adjust));
+    const o = S.orders.find(x => x.id === (t.dataset.view || t.dataset.dl || t.dataset.repeat || t.dataset.delo || t.dataset.adjust || t.dataset.addph));
     if (!o) return;
     if (t.dataset.adjust) { openAdjust(o.id); return; }
+    if (t.dataset.addph) { openAdjust(o.id, true); return; }
     if (t.dataset.view) {
       openModal(`Заказ от ${fmtDateTime(o.createdAt)}`, `<textarea readonly>${esc(orderText(o))}</textarea>
         <div class="row"><button id="mCopy">Копировать текст</button><button id="mDl">Скачать .txt</button></div>`);
@@ -714,7 +717,8 @@
     const r = o.changes.filter(c => c.type === 'replaced').length;
     const x = o.changes.filter(c => c.type === 'out').length;
     const q = o.changes.filter(c => c.type === 'qty').length;
-    return `<span class="badge new">изменён${r ? ` · замен ${r}` : ''}${x ? ` · убрано ${x}` : ''}${q ? ` · кол-во ${q}` : ''}</span>`;
+    const a = o.changes.filter(c => c.type === 'added').length;
+    return `<span class="badge new">изменён${r ? ` · замен ${r}` : ''}${x ? ` · убрано ${x}` : ''}${q ? ` · кол-во ${q}` : ''}${a ? ` · добавлено ${a}` : ''}</span>`;
   }
   function listVariants(list) {
     const out = [];
@@ -724,7 +728,7 @@
     return out;
   }
 
-  function openAdjust(orderId) {
+  function openAdjust(orderId, addOpen) {
     const o = S.orders.find(x => x.id === orderId);
     if (!o) return;
     const base = o.originalLines || o.lines;
@@ -736,10 +740,14 @@
         const sv = saved[i] || {};
         return { line, status: sv.status || 'ok', qty: sv.qty != null ? sv.qty : line.qty, repl: sv.repl || null, open: false, q: '' };
       }),
+      // дозаказанные телефоны (без замены): [{ line, qty }]
+      added: (o.added || []).map(a => ({ line: Object.assign({}, a.line), qty: a.qty })),
+      addOpen: !!addOpen, addQ: '',
     };
-    openModal(`Нет в наличии / замены — заказ от ${fmtDateTime(o.createdAt)}`, '<div id="adjRoot"></div>');
+    openModal(`Нет в наличии / замены / добавить — заказ от ${fmtDateTime(o.createdAt)}`, '<div id="adjRoot"></div>');
     $('#modal').classList.add('wide');
     renderAdjust();
+    if (addOpen) { const el = $('#adjAddSec'); if (el) el.scrollIntoView({ block: 'start' }); }
   }
 
   function adjTotals() {
@@ -748,6 +756,7 @@
       if (r.status === 'ok') { qty += r.qty; eur += r.qty * r.line.price; }
       else if (r.repl) { qty += r.repl.qty; eur += r.repl.qty * r.repl.line.price; }
     }
+    for (const a of ADJ.added) { qty += a.qty; eur += a.qty * a.line.price; }
     const orig = ADJ.rows.reduce((s, r) => s + r.line.qty * r.line.price, 0);
     return { qty, eur: round2(eur), orig: round2(orig) };
   }
@@ -756,7 +765,7 @@
   function optionBtn(i, v, refPrice) {
     return `<button class="opt" data-pick="${i}" data-pvk="${esc(v.vk)}">
       ${colorCss(v.color) ? `<span class="dot" style="background:${colorCss(v.color)}"></span>` : ''}
-      <span>${esc(v.label || v.color || '—')}</span> <b>${fmtEur(v.price)}</b>${diffHtml(round2(v.price - refPrice))}
+      <span>${esc(v.label || v.color || '—')}</span> <b>${fmtEur(v.price)}</b>${refPrice == null ? '' : diffHtml(round2(v.price - refPrice))}
       ${v.showDist ? `<span class="badge ${distClass(v.dist)}">${v.dist}</span>` : ''}</button>`;
   }
   function pickerHtml(i) {
@@ -777,8 +786,10 @@
     html += `</div>`;
     return html;
   }
+  // i — индекс строки заказа (выбор замены) или 'add' (дозаказ телефона)
+  const pickCtx = i => i === 'add' ? { q: ADJ.addQ, line: null } : ADJ.rows[i];
   function searchResults(i) {
-    const r = ADJ.rows[i];
+    const r = pickCtx(i);
     const words = r.q.toLowerCase().split(/\s+/).filter(Boolean);
     const outVks = new Set(ADJ.rows.filter(x => x.status === 'out').map(x => x.line.vk));
     const res = listVariants(ADJ.list).filter(v => !outVks.has(v.vk) &&
@@ -786,7 +797,7 @@
     if (!res.length) return '<span class="muted small">ничего не найдено</span>';
     // весь прайс: EU / NON EU → бренд → модель → кнопки цветов
     let html = '';
-    const order = [r.line.dist].concat(DISTS.filter(d => d !== r.line.dist));
+    const order = r.line ? [r.line.dist].concat(DISTS.filter(d => d !== r.line.dist)) : DISTS;
     for (const dist of order) {
       const inDist = res.filter(v => v.dist === dist);
       if (!inDist.length) continue;
@@ -802,8 +813,8 @@
       for (const [g, models] of groups) {
         html += `<div class="pl-group">${esc(g)}</div>`;
         for (const [model, vs] of models) {
-          const same = model === r.line.model && dist === r.line.dist;
-          html += `<div class="pl-model${same ? ' same' : ''}"><div class="pl-name">${esc(model)}</div><div>${vs.map(v => optionBtn(i, v, r.line.price)).join('')}</div></div>`;
+          const same = r.line && model === r.line.model && dist === r.line.dist;
+          html += `<div class="pl-model${same ? ' same' : ''}"><div class="pl-name">${esc(model)}</div><div>${vs.map(v => optionBtn(i, v, r.line ? r.line.price : null)).join('')}</div></div>`;
         }
       }
     }
@@ -813,7 +824,7 @@
   function renderAdjust() {
     const root = $('#adjRoot'); if (!root || !ADJ) return;
     const t = adjTotals();
-    let html = `<p class="muted">Отметьте позиции, которых нет у поставщика, и выберите замену. Если есть не всё количество — просто уменьшите число. Потом нажмите «Сохранить» и отправьте поставщику обновлённый текст.</p>`;
+    let html = `<p class="muted">Отметьте позиции, которых нет у поставщика, и выберите замену. Если есть не всё количество — просто уменьшите число. Чтобы дозаказать телефон без замены — «+ Добавить телефон» внизу. Потом нажмите «Сохранить» и отправьте поставщику обновлённый текст.</p>`;
     let lastDist = null;
     ADJ.rows.forEach((r, i) => {
       if (r.line.dist !== lastDist) { html += `<div class="adj-dist ${distClass(r.line.dist)}">${r.line.dist}</div>`; lastDist = r.line.dist; }
@@ -855,6 +866,26 @@
         if (r.open) html += pickerHtml(i);
       }
     });
+    // дозаказ: телефоны, добавленные к заказу без замены
+    html += `<div id="adjAddSec"></div>`;
+    if (ADJ.added.length) {
+      html += `<div class="adj-dist added">Добавлено к заказу</div>`;
+      ADJ.added.forEach((a, k) => {
+        const ac = colorCss(a.line.color);
+        html += `<div class="adj-row added">
+          <div class="adj-name">+ ${esc(a.line.model)} <span class="adj-color">${ac ? `<span class="dot" style="background:${ac}"></span>` : ''}${esc(a.line.color || '—')}</span>
+            <span class="badge ${distClass(a.line.dist)}">${a.line.dist}</span></div>
+          <div class="adj-price">${fmtEur(a.line.price)}</div>
+          <div class="stepper"><button data-xq="${k}" data-d="-1">−</button><input type="number" min="0" value="${a.qty}" data-xqi="${k}"><button data-xq="${k}" data-d="1">+</button></div>
+          <div class="adj-sum">${fmtEur(a.qty * a.line.price)}</div>
+          <div class="adj-act"><button class="ghost" data-xdel="${k}" title="Не добавлять">✕</button></div>
+        </div>`;
+      });
+    }
+    html += `<div class="adj-addbar"><button class="${ADJ.addOpen ? '' : 'primary'}" data-addtoggle>${ADJ.addOpen ? 'Скрыть прайс' : '+ Добавить телефон'}</button></div>`;
+    if (ADJ.addOpen) html += `<div class="picker add-picker"><div class="picker-sec"><div class="picker-title">Добавить к заказу — весь прайс${ADJ.list ? ` от ${fmtDate(ADJ.list.date)}` : ''}, нажмите на нужный цвет</div>
+      <input type="search" class="picker-search" data-search="add" placeholder="фильтр (необязательно): A27, S26 256, Redmi…" value="${esc(ADJ.addQ)}">
+      <div id="adjRes-add" class="picker-res">${searchResults('add')}</div></div></div>`;
     const d = round2(t.eur - t.orig);
     html += `<div class="adj-total">
       <div>Было: <b>${fmtEur(t.orig)}</b> → Стало: <b>${fmtEur(t.eur)}</b> ${diffHtml(d)} · <b>${t.qty}</b> шт · ≈ ${fmtCzk(t.eur * ADJ.order.rate)}</div>
@@ -876,6 +907,17 @@
     else if (d.back != null) { const r = row(d.back); r.status = 'ok'; r.repl = null; r.open = false; }
     else if (d.toggle != null) { const r = row(d.toggle); r.open = !r.open; }
     else if (d.norepl != null) { const r = row(d.norepl); r.repl = null; r.open = false; }
+    else if (d.xq != null) { const a = ADJ.added[Number(d.xq)]; a.qty = Math.max(0, a.qty + Number(d.d)); if (!a.qty) ADJ.added.splice(Number(d.xq), 1); }
+    else if (d.xdel != null) { ADJ.added.splice(Number(d.xdel), 1); }
+    else if (d.addtoggle != null) { ADJ.addOpen = !ADJ.addOpen; ADJ.addQ = ''; }
+    else if (d.pick === 'add') {
+      const v = findVariant(d.pvk); if (!v) return;
+      const ex = ADJ.added.find(a => a.line.vk === v.vk);
+      if (ex) ex.qty += 1;
+      else ADJ.added.push({ line: { vk: v.vk, model: v.model, dist: v.dist, group: v.group, color: v.color, price: v.price }, qty: 1 });
+      ADJ.addOpen = false; ADJ.addQ = '';
+      toast(`Добавлено: ${lineName(v)}`);
+    }
     else if (d.pick != null) {
       const r = row(d.pick);
       const v = findVariant(d.pvk); if (!v) return;
@@ -889,6 +931,7 @@
   $('#modalBody').addEventListener('input', e => {
     if (!ADJ || !$('#adjRoot')) return;
     const d = e.target.dataset;
+    if (d.search === 'add') { ADJ.addQ = e.target.value; $('#adjRes-add').innerHTML = searchResults('add'); return; }
     if (d.search != null) { const i = Number(d.search); ADJ.rows[i].q = e.target.value; $('#adjRes-' + i).innerHTML = searchResults(i); return; }
   });
   $('#modalBody').addEventListener('change', e => {
@@ -897,17 +940,18 @@
     const v = Math.max(0, Math.floor(Number(e.target.value) || 0));
     if (d.aqi != null) { ADJ.rows[Number(d.aqi)].qty = v; renderAdjust(); }
     if (d.rqi != null) { ADJ.rows[Number(d.rqi)].repl.qty = v; renderAdjust(); }
+    if (d.xqi != null) { const k = Number(d.xqi); if (v) ADJ.added[k].qty = v; else ADJ.added.splice(k, 1); renderAdjust(); }
   });
 
   function saveAdjust() {
     const o = ADJ.order;
     const changes = [];
     const finalMap = new Map();
-    const add = (line, qty, replaces) => {
+    const add = (line, qty, replaces, added) => {
       if (!qty) return;
       const ex = finalMap.get(line.vk);
       if (ex) { ex.qty += qty; if (replaces && !ex.replaces) ex.replaces = replaces; }
-      else finalMap.set(line.vk, Object.assign({}, line, { qty }, replaces ? { replaces } : {}));
+      else finalMap.set(line.vk, Object.assign({}, line, { qty }, replaces ? { replaces } : {}, added ? { added: true } : {}));
     };
     for (const r of ADJ.rows) {
       const from = Object.assign({}, r.line);
@@ -921,9 +965,15 @@
         changes.push({ type: 'out', from });
       }
     }
+    const added = ADJ.added.filter(a => a.qty > 0);
+    for (const a of added) {
+      add(a.line, a.qty, null, true);
+      changes.push({ type: 'added', to: Object.assign({}, a.line, { qty: a.qty }) });
+    }
     const lines = [...finalMap.values()].sort((a, b) => DISTS.indexOf(a.dist) - DISTS.indexOf(b.dist));
     if (!o.originalLines) { o.originalLines = o.lines.map(l => Object.assign({}, l)); o.originalTotalEur = o.totalEur; }
     o.adjust = ADJ.rows.map(r => ({ status: r.status, qty: r.qty, repl: r.repl }));
+    o.added = added.map(a => ({ line: a.line, qty: a.qty }));
     o.lines = lines;
     o.changes = changes;
     const t = totalsOf(lines, o.rate);
